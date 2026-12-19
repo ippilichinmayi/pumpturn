@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PumpTurn: Fair Irrigation Scheduler</title>
+  <meta name="description" content="PumpTurn shares pump time fairly between farmers, logs every power cut, and gives back missed hours in the next cycle. Run by the village, with no admin." />
+  <meta name="theme-color" content="#0E1B13" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310221A'/%3E%3Cpath d='M16 6.5c-.6 2.6-2.2 4.6-4 6.3-1.4 1.4-2.2 2.9-2.2 4.6a6.2 6.2 0 0 0 12.4 0c0-1.7-.8-3.2-2.2-4.6-1.8-1.7-3.4-3.7-4-6.3z' fill='%23A8D46A'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- ============ ICON SPRITE ============ -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+      <symbol id="i-rain" viewBox="0 0 24 24"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+      <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+      <symbol id="i-arrow-ur" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-scale" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></symbol>
+      <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><path d="m2 2 20 20"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+      <symbol id="i-skip" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8V4z"/><path d="M19 5v14"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+      <symbol id="i-logo" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="70 22" stroke-linecap="round" transform="rotate(-60 16 16)"/><path d="M16 7.5c-.6 2.6-2.2 4.6-4 6.3-1.4 1.4-2.2 2.9-2.2 4.6a6.2 6.2 0 0 0 12.4 0c0-1.7-.8-3.2-2.2-4.6-1.8-1.7-3.4-3.7-4-6.3z" fill="currentColor" stroke="none"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- ============ NAV ============ -->
+  <header class="nav" id="nav">
+    <div class="nav__inner">
+      <a href="#top" class="brand" aria-label="PumpTurn home">
+        <svg class="brand__mark"><use href="#i-logo"/></svg>
+        <span class="brand__name">PumpTurn</span>
+      </a>
+
+      <nav class="nav__links" aria-label="Primary">
+        <a href="#how" data-i18n="nav.how">How it works</a>
+        <a href="#map" data-i18n="nav.map">Live map</a>
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#rules" data-i18n="nav.rules">Village rules</a>
+      </nav>
+
+      <div class="nav__actions">
+        <div class="lang" id="lang">
+          <button class="lang__btn" id="langBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="langMenu" aria-label="Change language">
+            <svg class="ic"><use href="#i-globe"/></svg>
+            <span id="langCurrent">English</span>
+            <svg class="ic ic--sm lang__chev"><use href="#i-chev"/></svg>
+          </button>
+          <div class="lang__menu" id="langMenu" hidden>
+            <label class="lang__search">
+              <svg class="ic ic--sm"><use href="#i-search"/></svg>
+              <input type="text" id="langSearch" placeholder="Search language" aria-label="Search language" autocomplete="off" />
+            </label>
+            <ul class="lang__list" id="langList" role="listbox" aria-label="Languages"></ul>
+            <p class="lang__note">Languages without a full translation show English for now.</p>
+          </div>
+        </div>
+        <button class="btn btn--ghost btn--sm nav__login" data-auth="login" data-i18n="nav.login">Log in</button>
+        <button class="btn btn--leaf btn--sm" data-auth="signup">
+          <span data-i18n="nav.signup">Sign up</span>
+          <span class="btn__dot"><svg class="ic ic--sm"><use href="#i-arrow"/></svg></span>
+        </button>
+        <button class="nav__burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="drawer">
+          <svg class="ic"><use href="#i-menu"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="drawer" id="drawer" hidden>
+      <a href="#how" data-i18n="nav.how">How it works</a>
+      <a href="#map" data-i18n="nav.map">Live map</a>
+      <a href="#features" data-i18n="nav.features">Features</a>
+      <a href="#rules" data-i18n="nav.rules">Village rules</a>
+      <button class="btn btn--ghost" data-auth="login" data-i18n="nav.login">Log in</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============ HERO ============ -->
+    <section class="hero" id="top">
+      <video class="hero__video" id="heroVideo" autoplay muted loop playsinline preload="auto" aria-hidden="true">
+        <source src="assets/hero.mp4" type="video/mp4" />
+      </video>
+      <div class="hero__shade" aria-hidden="true"></div>
+      <div class="hero__grain" aria-hidden="true"></div>
+
+      <div class="hero__content container">
+        <div class="hero__copy">
+          <p class="eyebrow eyebrow--light reveal"><span class="eyebrow__line"></span><span data-i18n="hero.eyebrow">Fair irrigation for shared pumps</span></p>
+          <h1 class="hero__title reveal" data-i18n-html="hero.title">Every farmer's turn,<br><em>kept fair.</em></h1>
+          <p class="hero__sub reveal" data-i18n="hero.sub">PumpTurn shares pump time fairly between farmers, logs every power cut, and gives back missed hours in the next cycle. The village runs it, with no admin.</p>
+          <div class="hero__ctas reveal">
+            <button class="btn btn--leaf btn--lg" data-auth="signup">
+              <span data-i18n="hero.cta1">Join your village</span>
+              <span class="btn__dot"><svg class="ic ic--sm"><use href="#i-arrow"/></svg></span>
+            </button>
+            <a class="btn btn--glass btn--lg" href="#how" data-i18n="hero.cta2">See how it works</a>
+          </div>
+          <ul class="hero__chips reveal" aria-label="Highlights">
+            <li><svg class="ic ic--sm"><use href="#i-users"/></svg>No admin needed</li>
+            <li><svg class="ic ic--sm"><use href="#i-globe"/></svg>22 Indian languages</li>
+            <li><svg class="ic ic--sm"><use href="#i-mic"/></svg>Voice input</li>
+          </ul>
+        </div>
+
+        <aside class="hero__cards" aria-label="Example pump status">
+          <div class="glass status-card reveal">
+            <div class="status-card__head">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span class="status-card__label">Pump running</span>
+              <span class="status-card__village">Demo village</span>
+            </div>
+            <p class="status-card__who">Ramesh · North field</p>
+            <div class="flowbar" role="img" aria-label="Turn progress: 1 hour 40 minutes of 3 hours used">
+              <div class="flowbar__fill" style="--p:56%"><span class="flowbar__wave"></span></div>
+            </div>
+            <div class="status-card__meta">
+              <span><svg class="ic ic--sm"><use href="#i-clock"/></svg><b id="heroCountdown">1:20:00</b> left</span>
+              <span>Next: Lakshmi</span>
+            </div>
+          </div>
+          <div class="glass credit-card reveal">
+            <div class="credit-card__icon"><svg class="ic"><use href="#i-zap"/></svg></div>
+            <div>
+              <p class="credit-card__title">Power cut · 2:40 to 4:10 PM</p>
+              <p class="credit-card__text">Confirmed by 2 farmers. <b>+1.5 h</b> carried to Suresh's next turn.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <button class="hero__pause" id="videoToggle" aria-label="Pause background video">
+        <svg class="ic ic--sm"><use href="#i-pause"/></svg>
+      </button>
+      <a href="#problem" class="hero__scroll" aria-label="Scroll to next section"><span></span></a>
+    </section>
+
+    <!-- ============ PILLARS STRIP ============ -->
+    <div class="strip" aria-label="Principles">
+      <div class="strip__track">
+        <span><svg class="ic ic--sm"><use href="#i-scale"/></svg>Fair share by acreage</span>
+        <span><svg class="ic ic--sm"><use href="#i-zap"/></svg>Peer-verified power cuts</span>
+        <span><svg class="ic ic--sm"><use href="#i-history"/></svg>Missed hours returned</span>
+        <span><svg class="ic ic--sm"><use href="#i-wifi-off"/></svg>Works offline</span>
+        <span><svg class="ic ic--sm"><use href="#i-printer"/></svg>Printable schedules</span>
+        <span><svg class="ic ic--sm"><use href="#i-shield"/></svg>Public activity log</span>
+      </div>
+    </div>
+
+    <!-- ============ PROBLEM ============ -->
+    <section class="section section--cream" id="problem">
+      <div class="container problem">
+        <div class="problem__text">
+          <p class="eyebrow reveal"><span class="eyebrow__line"></span>The problem</p>
+          <h2 class="h2 reveal" data-i18n-html="problem.title">The power goes out.<br><em>The turn shouldn't be lost.</em></h2>
+          <p class="lead reveal">When farmers share one pump, a power cut in the middle of someone's turn usually means those hours are gone. Nobody remembers exactly when it happened, and the next cycle starts as if nothing was missed. That leads to arguments.</p>
+          <p class="lead reveal">PumpTurn records every minute: what was allotted, what was used, and what the grid took away. Lost time becomes <b>credit</b>, and credit goes to the front of the next schedule.</p>
+        </div>
+
+        <figure class="timeline-card reveal" aria-label="Example: a three hour turn interrupted by a power cut, with the lost time credited to the next cycle">
+          <figcaption class="timeline-card__cap">Suresh · South field · Cycle 14</figcaption>
+          <div class="tl">
+            <div class="tl__row">
+              <span class="tl__label">Planned</span>
+              <div class="tl__bar"><div class="tl__seg tl__seg--plan" style="--w:100%"></div></div>
+              <span class="tl__val">3.0 h</span>
+            </div>
+            <div class="tl__row">
+              <span class="tl__label">Actual</span>
+              <div class="tl__bar">
+                <div class="tl__seg tl__seg--used" style="--w:50%"></div>
+                <div class="tl__seg tl__seg--cut" style="--w:50%"></div>
+              </div>
+              <span class="tl__val">1.5 h</span>
+            </div>
+            <div class="tl__axis"><span>2:40</span><span>3:25</span><span>4:10</span><span>4:55</span><span>5:40</span></div>
+          </div>
+          <div class="tl__legend">
+            <span><i class="sw sw--used"></i>Water used</span>
+            <span><i class="sw sw--cut"></i>Power cut</span>
+          </div>
+          <div class="tl__carry">
+            <span class="credit-chip"><svg class="ic ic--sm"><use href="#i-history"/></svg>+1.5 h credit</span>
+            <svg class="ic tl__carry-arrow"><use href="#i-arrow"/></svg>
+            <span class="tl__next">First in line for <b>Cycle 15</b></span>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ============ HOW IT WORKS ============ -->
+    <section class="section section--forest" id="how">
+      <div class="how__bg" aria-hidden="true"></div>
+      <div class="container">
+        <div class="section-head section-head--split">
+          <div>
+            <p class="eyebrow eyebrow--light reveal"><span class="eyebrow__line"></span>Six steps, no office</p>
+            <h2 class="h2 h2--light reveal" data-i18n="how.title">How PumpTurn works</h2>
+          </div>
+          <p class="lead lead--light reveal">Every step happens on a phone. The rules do the scheduling; farmers only confirm what they saw.</p>
+        </div>
+
+        <ol class="steps">
+          <li class="step reveal"><span class="step__num">01</span><h3>Join and add fields</h3><p>Sign up with your phone. Two neighbours approve you, then add each field with its acreage and crop.</p></li>
+          <li class="step reveal"><span class="step__num">02</span><h3>Ask for water</h3><p>Choose a field, hours and a preferred slot. You can type it or say it.</p></li>
+          <li class="step reveal"><span class="step__num">03</span><h3>Schedule builds itself</h3><p>Every Sunday evening the next cycle is generated from the fairness rules. Nobody decides it by hand.</p></li>
+          <li class="step reveal"><span class="step__num">04</span><h3>Report a power cut</h3><p>One tap on "Power is off". A second farmer confirms it, and the lost minutes are recorded.</p></li>
+          <li class="step reveal"><span class="step__num">05</span><h3>Credit goes first</h3><p>Missed hours become credit, and farmers with credit move to the front of the next cycle.</p></li>
+          <li class="step reveal"><span class="step__num">06</span><h3>Everyone can check</h3><p>Allotted, used and missed hours for every farmer, plus a public log of every change.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============ LIVE MAP ============ -->
+    <section class="section section--deep" id="map">
+      <div class="container">
+        <div class="section-head section-head--center">
+          <p class="eyebrow eyebrow--light reveal"><span class="eyebrow__line"></span>Live village map</p>
+          <h2 class="h2 h2--light reveal" data-i18n="map.title">Watch the water move</h2>
+          <p class="lead lead--light reveal">See whose field is getting water right now, follow it through the pipes, and see what happens when the power goes. Try it below.</p>
+        </div>
+
+        <div class="mapwrap reveal">
+          <div class="map" id="villageMap">
+            <svg viewBox="0 0 900 560" role="img" aria-labelledby="mapTitle mapDesc" id="mapSvg">
+              <title id="mapTitle">Demo village irrigation map</title>
+              <desc id="mapDesc">A pump at the bottom centre feeds a pipeline that branches to five fields. The field currently being irrigated is shown wet, with water flowing through its pipe.</desc>
+              <defs>
+                <pattern id="soilTex" width="6" height="6" patternUnits="userSpaceOnUse">
+                  <rect width="6" height="6" fill="#3A4A2C"/>
+                  <circle cx="1" cy="1" r=".6" fill="#45573A"/><circle cx="4" cy="4" r=".5" fill="#33422A"/>
+                </pattern>
+                <pattern id="rows" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-4)">
+                  <rect width="14" height="14" fill="transparent"/>
+                  <path d="M0 7h14" stroke="rgba(60,40,20,.28)" stroke-width="2"/>
+                </pattern>
+                <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="10" height="10" fill="rgba(185,83,58,.18)"/>
+                  <path d="M0 0v10" stroke="rgba(214,96,66,.85)" stroke-width="3"/>
+                </pattern>
+                <linearGradient id="canalGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0" stop-color="#2F6E8C"/><stop offset=".5" stop-color="#4B93B3"/><stop offset="1" stop-color="#2F6E8C"/>
+                </linearGradient>
+                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="3.5" result="b"/>
+                  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+                <filter id="soft" x="-5%" y="-5%" width="110%" height="110%">
+                  <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000" flood-opacity=".35"/>
+                </filter>
+              </defs>
+
+              <!-- terrain -->
+              <rect width="900" height="560" fill="url(#soilTex)"/>
+              <path d="M0 290 C 200 280, 700 300, 900 288" stroke="#4E5E3B" stroke-width="26" fill="none" opacity=".55"/>
+              <!-- trees -->
+              <g class="trees" fill="#2B3B22">
+                <circle cx="30" cy="30" r="16"/><circle cx="52" cy="22" r="12"/><circle cx="870" cy="40" r="18"/><circle cx="848" cy="24" r="11"/>
+                <circle cx="25" cy="548" r="18"/><circle cx="880" cy="540" r="16"/><circle cx="455" cy="545" r="10"/>
+              </g>
+
+              <!-- fields -->
+              <g id="fields"></g>
+
+              <!-- pipes -->
+              <g id="pipes" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+              <g id="water" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+              <g id="valves"></g>
+
+              <!-- pump house -->
+              <g id="pump" transform="translate(450 488)" filter="url(#soft)">
+                <circle class="pump__ring" r="34" fill="none" stroke-width="3"/>
+                <rect x="-26" y="-22" width="52" height="40" rx="6" fill="#E9E1CB"/>
+                <path d="M-30 -20 L0 -40 L30 -20 Z" fill="#8C5A3C"/>
+                <circle cx="0" cy="0" r="10" fill="#2E3A2A"/>
+                <g class="pump__fan"><path d="M0 -8 L3 0 L0 8 L-3 0Z M-8 0 L0 3 L8 0 L0 -3Z" fill="#E9E1CB"/></g>
+                <text y="40" text-anchor="middle" class="map__pumplabel">PUMP</text>
+              </g>
+
+              <!-- outage banner inside svg -->
+              <g id="outageBadge" class="outage-badge" transform="translate(450 330)" opacity="0">
+                <rect x="-110" y="-16" width="220" height="32" rx="16" fill="#B9533A"/>
+                <text y="5" text-anchor="middle">Power cut · water stopped</text>
+              </g>
+            </svg>
+          </div>
+
+          <aside class="mappanel" aria-label="Pump queue">
+            <div class="mappanel__status" id="pumpStatus" aria-live="polite">
+              <span class="live-dot"></span>
+              <div>
+                <p class="mappanel__state" id="pumpState">Pump running</p>
+                <p class="mappanel__who" id="pumpWho">Ramesh · North field</p>
+              </div>
+            </div>
+            <div class="mappanel__timer">
+              <span id="turnLeft">2:45:00</span>
+              <small>left in this turn (demo time runs fast)</small>
+            </div>
+            <ul class="queue" id="queue" aria-label="Turn order"></ul>
+            <div class="mappanel__ctrls">
+              <button class="btn btn--clay btn--block" id="cutBtn"><svg class="ic ic--sm"><use href="#i-zap"/></svg><span>Simulate power cut</span></button>
+              <button class="btn btn--glass btn--block" id="nextBtn"><svg class="ic ic--sm"><use href="#i-skip"/></svg><span>Skip to next turn</span></button>
+            </div>
+          </aside>
+        </div>
+        <div class="maplegend">
+          <span><i class="sw sw--water"></i>Water flowing</span>
+          <span><i class="sw sw--wet"></i>Irrigating now</span>
+          <span><i class="sw sw--done"></i>Done this cycle</span>
+          <span><i class="sw sw--dry"></i>Waiting</span>
+          <span><i class="sw sw--cut"></i>Lost to power cut</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FEATURES ============ -->
+    <section class="section section--cream" id="features">
+      <div class="container">
+        <div class="section-head section-head--split">
+          <div>
+            <p class="eyebrow reveal"><span class="eyebrow__line"></span>Features</p>
+            <h2 class="h2 reveal" data-i18n="features.title">Built for the field, not the office</h2>
+          </div>
+          <p class="lead reveal">Large buttons, high contrast for bright sunlight, and nothing that needs a laptop or a manager.</p>
+        </div>
+
+        <div class="bento">
+          <article class="card card--wide card--dark reveal">
+            <div class="card__icon"><svg class="ic"><use href="#i-scale"/></svg></div>
+            <h3>Fair share, calculated</h3>
+            <p>Pump hours are divided by acreage and crop water need. The priority order is public: credit owed, then time since your last turn, then acreage.</p>
+            <ol class="prio">
+              <li><span>1</span>Credit hours owed</li>
+              <li><span>2</span>Longest wait since last turn</li>
+              <li><span>3</span>Field acreage</li>
+            </ol>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon card__icon--clay"><svg class="ic"><use href="#i-zap"/></svg></div>
+            <h3>Peer-verified power cuts</h3>
+            <p>Anyone can report an outage, and a second farmer confirms it. An optional pump sensor can log outages automatically.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon card__icon--gold"><svg class="ic"><use href="#i-history"/></svg></div>
+            <h3>History you can trust</h3>
+            <p>Allotted, used, missed and returned hours for every farmer and every cycle.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon card__icon--water"><svg class="ic"><use href="#i-rain"/></svg></div>
+            <h3>Weather reschedule</h3>
+            <p>When rain is forecast, the farmers affected vote on whether to skip. A skipped turn is never counted as missed.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon"><svg class="ic"><use href="#i-bell"/></svg></div>
+            <h3>Turn reminders</h3>
+            <p>SMS or app notification one hour and 30 minutes before your turn, even for night slots.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon card__icon--gold"><svg class="ic"><use href="#i-mic"/></svg></div>
+            <h3>Voice and local language</h3>
+            <p>Speak your request in your own language. All 22 scheduled Indian languages are planned.</p>
+          </article>
+          <article class="card card--wide card--photo reveal">
+            <div>
+              <div class="card__icon"><svg class="ic"><use href="#i-printer"/></svg></div>
+              <h3>Printable village schedule</h3>
+              <p>One A4 sheet for the panchayat notice board, with a QR code that opens the live schedule.</p>
+            </div>
+            <div class="paper" aria-hidden="true">
+              <div class="paper__head"><b>Cycle 15 · Dec 22 to 28</b><span class="paper__qr"></span></div>
+              <div class="paper__row"><span>Suresh</span><span>Mon 5:00</span><span>4.5 h</span></div>
+              <div class="paper__row"><span>Imran</span><span>Mon 9:30</span><span>3.0 h</span></div>
+              <div class="paper__row"><span>Ramesh</span><span>Tue 5:00</span><span>3.0 h</span></div>
+              <div class="paper__row"><span>Lakshmi</span><span>Tue 8:00</span><span>2.5 h</span></div>
+              <div class="paper__row"><span>Anjali</span><span>Wed 5:00</span><span>3.5 h</span></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ NUMBERS ============ -->
+    <section class="section section--cream section--tight">
+      <div class="container numbers">
+        <h2 class="h3 reveal">Designed around <em>a few simple numbers</em></h2>
+        <dl class="numbers__grid">
+          <div class="reveal"><dt>0</dt><dd>admins: the village runs itself</dd></div>
+          <div class="reveal"><dt>2</dt><dd>farmers confirm every power cut</dd></div>
+          <div class="reveal"><dt>22</dt><dd>scheduled Indian languages</dd></div>
+          <div class="reveal"><dt>100%</dt><dd>of changes in the public log</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============ RULES ============ -->
+    <section class="section section--forest" id="rules">
+      <div class="container rules">
+        <div class="rules__head">
+          <p class="eyebrow eyebrow--light reveal"><span class="eyebrow__line"></span>Same for everyone</p>
+          <h2 class="h2 h2--light reveal" data-i18n="rules.title">The village rules</h2>
+          <p class="lead lead--light reveal">With no admin, the rules are the referee. They're short, public, and every decision traces back to one of them.</p>
+        </div>
+        <ol class="rules__list">
+          <li class="reveal"><span>I</span><div><h3>Fair share by land</h3><p>Pump hours per cycle are split by acreage, adjusted for crop water need.</p></div></li>
+          <li class="reveal"><span>II</span><div><h3>Lost time comes back</h3><p>Confirmed power-cut minutes become credit and are scheduled first next cycle.</p></div></li>
+          <li class="reveal"><span>III</span><div><h3>Rain is not a loss</h3><p>Turns skipped by vote for rain roll into the next dry slot.</p></div></li>
+          <li class="reveal"><span>IV</span><div><h3>Be on time</h3><p>If a turn isn't started within 30 minutes, the next farmer may begin. No credit is given for no-shows.</p></div></li>
+          <li class="reveal"><span>V</span><div><h3>Majority decides</h3><p>Disputes and weather skips pass by majority of members who vote within 12 hours, with at least three votes.</p></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section class="section section--cream" id="faq">
+      <div class="container faq">
+        <div>
+          <p class="eyebrow reveal"><span class="eyebrow__line"></span>Questions</p>
+          <h2 class="h2 reveal">Asked in the field</h2>
+        </div>
+        <div class="faq__list">
+          <details class="reveal"><summary>What if someone reports a fake power cut?<svg class="ic ic--sm"><use href="#i-chev"/></svg></summary><p>A report only counts after another farmer confirms it, or a pump sensor records it. Unconfirmed reports go to a village vote after six hours, and everything is in the public log.</p></details>
+          <details class="reveal"><summary>Do I need a smartphone?<svg class="ic ic--sm"><use href="#i-chev"/></svg></summary><p>A basic Android phone is enough, and reminders also come by SMS. The printed schedule on the notice board keeps everyone else informed.</p></details>
+          <details class="reveal"><summary>Does it work without internet?<svg class="ic ic--sm"><use href="#i-chev"/></svg></summary><p>Yes. Your schedule and reports are saved on the phone and sync when the connection comes back.</p></details>
+          <details class="reveal"><summary>Who sets up the village?<svg class="ic ic--sm"><use href="#i-chev"/></svg></summary><p>Any farmer can create the village and share its code. After that, every new member needs approval from two existing members.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CTA ============ -->
+    <section class="cta">
+      <div class="container">
+        <div class="cta__card reveal">
+          <div class="cta__glow" aria-hidden="true"></div>
+          <h2 class="h2 h2--light" data-i18n="cta.title">Bring fairness to your pump.</h2>
+          <p class="lead lead--light">Start a village or join one with a code from your neighbours. It takes about two minutes.</p>
+          <div class="hero__ctas">
+            <button class="btn btn--leaf btn--lg" data-auth="signup">
+              <span data-i18n="hero.cta1">Join your village</span>
+              <span class="btn__dot"><svg class="ic ic--sm"><use href="#i-arrow"/></svg></span>
+            </button>
+            <button class="btn btn--glass btn--lg" data-auth="login" data-i18n="nav.login">Log in</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <a href="#top" class="brand brand--footer"><svg class="brand__mark"><use href="#i-logo"/></svg><span class="brand__name">PumpTurn</span></a>
+      <p>A fair irrigation scheduler for farmers who share a pump.</p>
+      <nav aria-label="Footer">
+        <a href="#how" data-i18n="nav.how">How it works</a>
+        <a href="#map" data-i18n="nav.map">Live map</a>
+        <a href="#rules" data-i18n="nav.rules">Village rules</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- ============ AUTH MODAL ============ -->
+  <div class="modal" id="authModal" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <button class="modal__close" data-close aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+      <div class="modal__brand"><svg class="brand__mark"><use href="#i-logo"/></svg></div>
+
+      <div class="tabs" role="tablist" aria-label="Account">
+        <button role="tab" id="tabLogin" aria-controls="paneAuth" aria-selected="true" data-mode="login">Log in</button>
+        <button role="tab" id="tabSignup" aria-controls="paneAuth" aria-selected="false" data-mode="signup">Sign up</button>
+        <span class="tabs__ink" aria-hidden="true"></span>
+      </div>
+
+      <div id="paneAuth" role="tabpanel">
+        <!-- step 1 -->
+        <form class="auth-step" id="stepPhone" novalidate>
+          <h2 class="modal__title" id="authTitle">Welcome back</h2>
+          <p class="modal__sub" id="authSub">Log in with your mobile number. We'll send a one-time code.</p>
+
+          <div class="field signup-only" hidden>
+            <label for="fName">Your name</label>
+            <input id="fName" name="name" type="text" autocomplete="name" placeholder="e.g. Lakshmi Reddy" />
+            <p class="field__err" id="errName"></p>
+          </div>
+
+          <div class="field">
+            <label for="fPhone">Mobile number</label>
+            <div class="phone">
+              <span class="phone__cc">+91</span>
+              <input id="fPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="98765 43210" aria-describedby="errPhone" />
+            </div>
+            <p class="field__err" id="errPhone"></p>
+          </div>
+
+          <div class="field signup-only" hidden>
+            <label for="fVillage">Village code</label>
+            <input id="fVillage" name="village" type="text" autocomplete="off" placeholder="e.g. KDR-204" style="text-transform:uppercase" />
+            <p class="field__hint">Ask a neighbour for it, or leave blank to start a new village.</p>
+          </div>
+
+          <button class="btn btn--leaf btn--block btn--lg" type="submit" id="sendOtp">
+            <span>Send code</span><span class="btn__dot"><svg class="ic ic--sm"><use href="#i-arrow"/></svg></span>
+          </button>
+          <p class="modal__demo">Demo only. No SMS is sent.</p>
+        </form>
+
+        <!-- step 2 -->
+        <form class="auth-step" id="stepOtp" hidden novalidate>
+          <h2 class="modal__title">Enter the code</h2>
+          <p class="modal__sub">Sent to <b id="otpPhone"></b>. <button type="button" class="link" id="changePhone">Change</button></p>
+          <div class="otp" id="otpBoxes" role="group" aria-label="6 digit code">
+            <input inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 1" /><input inputmode="numeric" autocomplete="off" aria-label="Digit 2" /><input inputmode="numeric" autocomplete="off" aria-label="Digit 3" /><input inputmode="numeric" autocomplete="off" aria-label="Digit 4" /><input inputmode="numeric" autocomplete="off" aria-label="Digit 5" /><input inputmode="numeric" autocomplete="off" aria-label="Digit 6" />
+          </div>
+          <p class="field__err" id="errOtp"></p>
+          <button class="btn btn--leaf btn--block btn--lg" type="submit" id="verifyOtp"><span>Verify</span></button>
+          <p class="modal__demo">Demo: enter any 6 digits. <button type="button" class="link" id="resend" disabled>Resend in <span id="resendT">30</span>s</button></p>
+        </form>
+
+        <!-- step 3 -->
+        <div class="auth-step auth-done" id="stepDone" hidden>
+          <div class="done-check"><svg class="ic"><use href="#i-check"/></svg></div>
+          <h2 class="modal__title" id="doneTitle">You're in</h2>
+          <p class="modal__sub" id="doneText"></p>
+          <button class="btn btn--leaf btn--block btn--lg" id="goApp"><span>Open my dashboard</span><span class="btn__dot"><svg class="ic ic--sm"><use href="#i-arrow"/></svg></span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="i18n.js?v=2"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
