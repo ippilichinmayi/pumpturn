@@ -8,3 +8,4 @@ A front-end demo for farmers who share one pump. PumpTurn shares pump time fairl
 All data is demo data saved in the browser (localStorage). Use **Me → Demo tools → Reset demo data** to start again.
 
 Run locally: `python -m http.server 5500` and open http://localhost:5500.
+or open https://ippilichinmayi.github.io/pumpturn/
